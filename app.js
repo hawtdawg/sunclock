@@ -13,17 +13,6 @@ const X=i=>left+(right-left)*i/(days.length-1);
 let low=0,high=1440;
 const Y=m=>bottom-(bottom-topY)*(m-low)/(high-low);
 const mint='#77dfc4';
-document.querySelectorAll('article').forEach((el,i)=>{
- const y=i===1?35:60;
- el.insertAdjacentHTML('beforeend',`<svg viewBox="0 0 140 84" aria-hidden="true">
- <defs><radialGradient id="glow${i}"><stop stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><clipPath id="cut${i}"><rect width="140" height="60"/></clipPath></defs>
- <circle cx="70" cy="${y}" r="60" fill="url(#glow${i})" stroke="none"/>
- <g clip-path="url(#cut${i})"><path d="M12 60Q70 -45 128 60" stroke-dasharray="2 5" opacity=".45"/>
- <circle cx="70" cy="${y}" r="17" fill="currentColor"/>
- ${Array.from({length:12},(_,k)=>'<path transform="rotate('+30*k+' 70 '+y+')" d="M70 '+(y-23)+'v-5"/>').join('')}</g>
- <path d="M15 61H125m-90 6h70m-55 6h40" opacity=".7"/>
- ${i===1?'':'<path d="M70 18v13m-5 '+(i?' -5 5 5 5-5':' -8 5-5 5 5')+'"/>'}</svg>`);
-});
 function context(id){
  const canvas=$(id),scale=devicePixelRatio;
  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);

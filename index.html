@@ -13,7 +13,7 @@
 <script defer src="cities.js"></script><script defer src="solar.js"></script><script defer src="app.js"></script>
 </head>
 <body>
-<header><div class="wrap"><img src="sun.svg" alt="" width="28" draggable="false"><span>sunclock<span style="color:var(--mint)">.</span></span>
+<header><div class="wrap"><img src="sun.svg" alt="" width="28" draggable="false"><span>sunclock<span style="color:#ff946e">.</span></span>
 <div class="location"><button class="place" id="place" aria-label="Choose city" aria-expanded="false" aria-controls="cities"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span id="city"></span><time id="now"></time><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
 <div id="cities" hidden><input id="query" type="search" placeholder="Search city or country" aria-label="Search city or country" autocomplete="off" spellcheck="false"><div id="results"></div></div></div>
 <button id="info" aria-label="About these times"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></div></header>
@@ -25,8 +25,8 @@
 </nav>
 <section id="metrics" aria-live="polite">
 <article><h2>Sunrise</h2><strong id="rise"></strong></article>
-<article><h2>Daylight</h2><strong id="lengthOfDay"></strong></article>
 <article><h2>Sunset</h2><strong id="set"></strong></article>
+<article><h2>Daylight</h2><strong id="lengthOfDay"></strong></article>
 </section>
 <section class="panel">
 <div class="bar"><h1 id="period"></h1><span class="threshold">Twilight</span><select id="twilight" aria-label="Twilight threshold" title="Twilight threshold"><option value="6">Civil</option><option value="12">Nautical</option><option value="18" selected>Astronomical</option></select><div class="tabs"><button id="year" aria-pressed="true">Year</button><button id="month" aria-pressed="false">Month</button></div></div>
