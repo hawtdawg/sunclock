@@ -9,16 +9,38 @@ function locate(row){
 localTime = new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 }
 const rad = Math.PI/180, sin = a=>Math.sin(rad*a), cos = a=>Math.cos(rad*a);
+function solarPosition(instant){
+  const t = (instant/DAY - 10957.5)/36525;
+  const L = (280.46646+t*(36000.76983+0.0003032*t))%360;
+  const M = 357.52911+t*(35999.05029-0.0001537*t);
+  const e = 0.016708634-t*(0.000042037+0.0000001267*t);
+  const omega = 125.04-1934.136*t;
+  const tilt = 23.4392911-0.01300417*t+0.00256*cos(omega);
+  const lon = L+(1.914602-0.004817*t)*sin(M)+(0.019993-0.000101*t)*sin(2*M)+0.000289*sin(3*M)-0.00569-0.00478*sin(omega);
+  return {L,M,e,tilt,lon};
+}
+function seasonalDates(year){
+  const events=[
+    [2,0,'Mar equinox'],[5,90,'Jun solstice'],
+    [8,180,'Sep equinox'],[11,270,'Dec solstice']
+  ];
+  return events.map(([month,longitude,label])=>{
+    let before=Date.UTC(year,month,17),after=Date.UTC(year,month,25);
+    // Find when the Sun reaches the event's apparent ecliptic longitude.
+    while(after-before>1000){
+      const midpoint=(before+after)/2;
+      const difference=((solarPosition(midpoint).lon-longitude+180)%360+360)%360-180;
+      if(difference<0)before=midpoint;
+      else after=midpoint;
+    }
+    const localDate=localTime.format((before+after)/2).slice(0,10);
+    return {date:Date.parse(localDate),label};
+  });
+}
 function crossing(date, elevation, direction){
   let minutes = 720-4*lng + direction*360;
   for(let i=0;i<4;i++){
-    const t = (date/DAY - 10957.5 + minutes/1440)/36525;
-    const L = (280.46646+t*(36000.76983+0.0003032*t))%360;
-    const M = 357.52911+t*(35999.05029-0.0001537*t);
-    const e = 0.016708634-t*(0.000042037+0.0000001267*t);
-    const omega = 125.04-1934.136*t;
-    const tilt = 23.4392911-0.01300417*t+0.00256*cos(omega);
-    const lon = L+(1.914602-0.004817*t)*sin(M)+(0.019993-0.000101*t)*sin(2*M)+0.000289*sin(3*M)-0.00569-0.00478*sin(omega);
+    const {L,M,e,tilt,lon}=solarPosition(date+minutes*60000);
     const dec = Math.asin(sin(tilt)*sin(lon))/rad;
     const y = Math.tan(tilt*rad/2)**2;
     const eq = 4/rad*(y*sin(2*L)-2*e*sin(M)+4*e*y*sin(M)*cos(2*L)-0.5*y*y*sin(4*L)-1.25*e*e*sin(2*M));

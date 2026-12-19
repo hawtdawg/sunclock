@@ -1,4 +1,4 @@
-:root{color-scheme:dark;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0c121b;color:#edf3fb;--edge:#263445;--mint:#77dfc4;--gap:clamp(12px,2vh,22px);font-variant-numeric:tabular-nums}
+:root{color-scheme:dark;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0c121b;color:#edf3fb;--edge:#263445;--accent:#ffad72;--gap:clamp(12px,2vh,22px);font-variant-numeric:tabular-nums}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body,h1,h2{margin:0}body{touch-action:pan-y;padding:env(safe-area-inset-top) max(0px,env(safe-area-inset-right)) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .wrap{width:min(94%,1280px);margin:auto}
@@ -6,7 +6,7 @@ header{background:#0e1621;border-bottom:1px solid var(--edge)}
 header .wrap,.place,button,nav,.bar,.tabs,label{display:flex;align-items:center;gap:9px}
 header .wrap{height:68px;font-size:22px;font-weight:650;letter-spacing:-.7px}
 .place{margin-left:auto;font-size:14px;letter-spacing:0;font-weight:500;gap:6px}
-time{margin-left:7px;color:var(--mint)}
+time{margin-left:7px;color:var(--accent)}
 svg{width:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .place svg,#info{color:#99afc5}
 button{color:inherit;background:#192534;border:1px solid #2d3d50;height:40px;min-width:40px;justify-content:center;border-radius:11px;cursor:pointer;font-size:14px;font-family:inherit;font-weight:600}
@@ -17,7 +17,7 @@ nav{gap:12px}
 label{position:relative;font-size:clamp(18px,2vw,24px);font-weight:600;letter-spacing:-.6px;justify-content:center;min-width:10em}
 input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
 input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-#today{margin-left:auto;background:#183331;border-color:#28534c;color:var(--mint);padding:0 15px}
+#today{margin-left:auto;background:#37251c;border-color:#69452f;color:var(--accent);padding:0 15px}
 button:active{transform:scale(.97)}
 @media(hover:hover){button:hover,#today:hover{filter:brightness(1.3)}}
 #metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -33,7 +33,7 @@ strong small{font-size:.62em;letter-spacing:0}
 h1{font-size:19px;letter-spacing:-.45px;font-weight:600}
 .tabs{background:#0b141f;border-radius:11px;padding:4px;gap:2px}
 .tabs button{background:none;border:0;height:32px;width:78px;font-size:13px;border-radius:8px;color:#9daec0}
-.tabs [aria-pressed=true]{color:var(--mint);background:#1b3638}
+.tabs [aria-pressed=true]{color:var(--accent);background:#3b291e}
 .plot{flex:1;position:relative;min-height:320px}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
@@ -45,7 +45,7 @@ canvas:active{cursor:grabbing}
 .transitions b{font-weight:500;margin-left:12px;color:#aebfd1;font-size:.9em}
 dialog{max-width:min(420px,92vw);padding:24px;line-height:1.55;color:#b8c8da}
 dialog h1{color:white}dialog button{float:right;font-size:22px}dialog::backdrop{background:#030912ba}
-:focus-visible,label:focus-within{outline:2px solid var(--mint)}
+:focus-visible,label:focus-within{outline:2px solid var(--accent)}
 @media(max-width:980px){
 .transitions div{flex-direction:column;gap:6px}
 
@@ -88,9 +88,9 @@ header .wrap{font-size:21px;position:relative;z-index:5}
 #results{margin-top:8px;max-height:min(350px,48dvh);overflow:auto;overscroll-behavior:contain}
 #results button{border:0;background:none;width:100%;justify-content:space-between;text-align:left;height:auto;min-height:44px;padding:9px;overflow-wrap:anywhere}
 #results small{color:#a6b8ce;text-align:right;font-weight:400}
-#results button:hover,#results button:focus,#results .current{background:#203a40;color:var(--mint)}
+#results button:hover,#results button:focus,#results .current{background:#3f2a20;color:var(--accent)}
 #twilight{margin-left:auto;border:1px solid #364559;border-radius:9px;background:#192534;color:#d4cbff;font:500 14px -apple-system,sans-serif;height:38px;padding:0 9px;cursor:pointer}
-a{color:var(--mint)}
+a{color:var(--accent)}
 @media(max-width:680px){
  header .wrap{font-size:18px}header img{width:24px}
  .location{position:static}.place{padding:0 6px;font-size:12px;gap:3px}

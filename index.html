@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c121b">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>sunclock.</title>
+<title>Sundial</title>
 <link rel="icon" href="sun-32.png">
 <link rel="apple-touch-icon" href="sun-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,7 +13,7 @@
 <script defer src="cities.js"></script><script defer src="solar.js"></script><script defer src="app.js"></script>
 </head>
 <body>
-<header><div class="wrap"><img src="sun.svg" alt="" width="28" draggable="false"><span>sunclock<span style="color:#ff946e">.</span></span>
+<header><div class="wrap"><img src="sun.svg" alt="" width="28" draggable="false"><span>sundial<span style="color:#f5a397">.</span></span>
 <div class="location"><button class="place" id="place" aria-label="Choose city" aria-expanded="false" aria-controls="cities"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span id="city"></span><time id="now"></time><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
 <div id="cities" hidden><input id="query" type="search" placeholder="Search city or country" aria-label="Search city or country" autocomplete="off" spellcheck="false"><div id="results"></div></div></div>
 <button id="info" aria-label="About these times"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></div></header>
@@ -38,7 +38,7 @@
 </section>
 </main>
 <dialog><form method="dialog"><button aria-label="Close">×</button></form><h1>Sun times</h1>
-<p>Drag anywhere on the chart, use the arrow keys or tap the date. Switch to Month for finer control. A mint marker shows today when it’s in view.</p>
+<p>Drag anywhere on the chart, use the arrow keys or tap the date. Switch to Month for finer control. The orange dashed line marks today, with a dot at the selected city’s current time.</p>
 <p>Times use the selected city’s local time, including clock changes. Sunrise and sunset assume a clear, level horizon with standard refraction. Buildings, hills and weather can shift what you see.</p>
 <p>Choose how far below the horizon the Sun must be for dawn and dusk. Civil uses 6°, nautical 12° and astronomical 18°. The chart measures the full transition to sunrise or from sunset. A +1 or −1 marks the next or previous day. An absent crossing means the Sun never reaches that boundary.</p>
 <p>Calculated on this device for <span id="coords"></span>. Times show the minute of the event. Durations are rounded independently.</p><p>City data adapted from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p></dialog>

@@ -1,1 +1,1 @@
-{"name":"sunclock.","short_name":"sunclock.","display":"standalone","start_url":"./","background_color":"#0c121b","theme_color":"#0c121b","icons":[{"src":"sun-192.png","sizes":"192x192","type":"image/png"},{"src":"sun-512.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Sundial","short_name":"Sundial","display":"standalone","start_url":"./","background_color":"#0c121b","theme_color":"#0c121b","icons":[{"src":"sun-192.png","sizes":"192x192","type":"image/png"},{"src":"sun-512.png","sizes":"512x512","type":"image/png"}]}

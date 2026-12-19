@@ -12,7 +12,8 @@ let today,selected,monthly=false,start,days=[],w,h,left,right,topY,bottom;
 const X=i=>left+(right-left)*i/(days.length-1);
 let low=0,high=1440;
 const Y=m=>bottom-(bottom-topY)*(m-low)/(high-low);
-const mint='#77dfc4';
+const accent=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+let currentMinute;
 function context(id){
  const canvas=$(id),scale=devicePixelRatio;
  canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
@@ -25,9 +26,28 @@ function line(c,x,y,x2,y2,color,width=1){
 function disk(c,x,y,r,color){
  c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
 }
+function drawSeasonalMarkers(c,compact){
+ const dates=seasonalDates(new Date(start).getUTCFullYear());
+ c.font=(compact?'9':'11')+'px -apple-system, sans-serif';
+ c.textAlign='center';
+ c.setLineDash([3,5]);
+ let labelRight=w-2;
+ for(const {date,label} of dates.reverse()){
+   const index=(date-start)/DAY;
+   if(index<0||index>=days.length)continue;
+   const x=X(index),halfWidth=c.measureText(label).width/2;
+   line(c,x,topY,x,bottom,'#111a2b50',2);
+   line(c,x,topY,x,bottom,'#eef2ff80');
+   c.fillStyle='#aebacf';
+   const labelX=clamp(x,halfWidth+2,labelRight-halfWidth);
+   c.fillText(label,labelX,9);
+   labelRight=labelX-halfWidth-5;
+ }
+ c.setLineDash([]);
+}
 function backdrop(){
  const box=$('sky').getBoundingClientRect();w=box.width;h=box.height;
- left=(w<600?37:52)+(high>1440||low<0?10:0);right=w-6;topY=10;bottom=h-29;
+ left=(w<600?37:52)+(high>1440||low<0?10:0);right=w-6;topY=21;bottom=h-29;
  low=Math.min(0,...days.map(d=>Math.floor((d.clock[0]??d.clock[1]??0)/180)*180));
  high=Math.max(1440,...days.map(d=>Math.ceil((d.clock[3]??d.clock[2]??1440)/180)*180));
  const c=context('sky'),compact=w<600;
@@ -78,6 +98,7 @@ function backdrop(){
    c.strokeStyle=color;c.lineWidth=k===1||k===2?1.7:1;c.stroke();
  });
  c.restore();
+ drawSeasonalMarkers(c,compact);
  c.font=(compact?'10':'12')+'px -apple-system, sans-serif';c.fillStyle='#9fb0c5';c.textAlign='right';
  for(let t=low/60;t<=high/60;t+=3)c.fillText(pad(t===24?24:(t+24)%24)+':00'+(t>24?'⁺¹':t<0?'⁻¹':''),left-8,Y(t*60));
  c.textAlign='center';for(const [x,name] of labels)c.fillText(name,Math.min(x,right-2),bottom+17);
@@ -86,11 +107,23 @@ function overlay(){
  const c=context('cursor'),idx=(selected-start)/DAY,x=X(idx),tx=X((today-start)/DAY);
  const {clock,durations}=days[idx],ys=clock.map(Y);
  const compact=w<600,small=h<340||w<335,side=x>(left+right)/2?-1:1;
- if(tx>=left&&tx<=right){
-   if(tx!==x){c.setLineDash([4,4]);line(c,tx,topY,tx,bottom,'#16463f99',3);line(c,tx,topY,tx,bottom,mint,1.5);c.setLineDash([])}
-   disk(c,tx,bottom,5,mint);
+ const todayIndex=(today-start)/DAY;
+ const todayVisible=todayIndex>=0&&todayIndex<days.length;
+ if(todayVisible){
+   c.setLineDash([4,4]);
+   line(c,tx,topY,tx,bottom,'#3b241b',3.5);
+   line(c,tx,topY,tx,bottom,accent,1.5);
+   c.setLineDash([]);
+   disk(c,tx,bottom,5,accent);
  }
- line(c,x,topY,x,bottom,'#fff',1.5);
+ if(today!==selected)line(c,x,topY,x,bottom,'#fff',1.5);
+
+ function drawCurrentTime(){
+   if(!todayVisible)return;
+   const y=Y(currentMinute);
+   disk(c,tx,y,7,'#121a28');
+   disk(c,tx,y,5,accent);
+ }
 
  function tag(y,anchor,value,accent,day=false){
    c.font='600 '+(small?10:compact?11:13)+'px -apple-system, sans-serif';
@@ -106,9 +139,10 @@ function overlay(){
    const mid=(topY+bottom)/2;
    tag(mid,mid,days[idx].polarDay?'Midnight sun · 24h':'Polar night · 0h','#50361c',true);
    for(const k of [0,3])if(clock[k]!==null)tag(ys[k],ys[k],(k?'Dusk  ':'Dawn  ')+hm(clock[k]),'#d5ceff');
+   drawCurrentTime();
    return;
  }
- line(c,x,ys[1],x,ys[2],'#513523',2);
+ if(today!==selected)line(c,x,ys[1],x,ys[2],'#513523',2);
  const gap=small?21:compact?25:31;
  const a=Math.max(ys[0],ys[1]+gap),b=Math.min(ys[3],ys[2]-gap);
  if(clock[0]!==null)tag(Math.min(a,bottom-3),ys[0],'Dawn  '+hm(clock[0])+' · '+duration(durations[0]),'#d5ceff');
@@ -119,6 +153,7 @@ function overlay(){
  tag(Math.min(ys[2],mid-gap),ys[2],'Sunset  '+hm(clock[2]),'#ffa78a');
  if(clock[3]!==null)tag(Math.max(b,topY+3),ys[3],'Dusk  '+hm(clock[3])+' · '+duration(durations[2]),'#d5ceff');
  if(clock[3]===null||ys[3]-topY>12){disk(c,x,topY,6,'#fff');disk(c,x,topY,3,'#334155')}
+ drawCurrentTime();
 }
 const key='sunclock.settings';
 let saved={};
@@ -138,7 +173,6 @@ function applyCity(row){
  $('city').textContent=row[0];
  $('place').title=row[0]+', '+regions.of(row[1])+' · '+row[4];
  $('coords').textContent=row[0]+' ('+lat+'°, '+lng+'°) · '+row[4];
- document.title='sunclock. · '+row[0];
 }
 applyCity(city);
 const search=$('query'),menu=$('cities'),results=$('results');
@@ -166,10 +200,8 @@ function listCities(){
    btn.textContent=row[0];country.textContent=(row[1]==='US'?row[5]+', ':'')+regions.of(row[1]);btn.append(country);
    if(city===row)btn.className='current';
    btn.onclick=()=>{
-     const follow=selected===today;
      applyCity(row);closeCities();$('place').focus();
-     const stamp=localTime.format(Date.now());today=Date.parse(stamp.slice(0,10));$('now').textContent=stamp.slice(11);
-     select(follow?today:selected,true);
+     updateClock(true);
    };
    results.append(btn);
  }
@@ -216,14 +248,26 @@ function select(date,refresh=false){
  for(const k of [0,2])$(k?'evening':'morning').innerHTML=!Number.isFinite(durations[k])?(days[i].polar?(clock[k?3:0]===null?'No crossing':(k?'Dusk ':'Dawn ')+hm(clock[k?3:0])):(k?'No dusk':'No dawn')):hm(clock[k])+' → '+hm(clock[k+1])+'<b>'+duration(durations[k])+'</b>';
  overlay();save();
 }
-function update(){
- const stamp=localTime.format(Date.now()),date=Date.parse(stamp.slice(0,10));
- $('now').textContent=stamp.slice(11);
- if(date!==today){const follow=selected===today;today=date;select(follow?today:selected)}
+function updateClock(refresh=false){
+ const stamp=localTime.format(Date.now());
+ const date=Date.parse(stamp.slice(0,10));
+ const clockText=stamp.slice(11);
+ const minute=Number(clockText.slice(0,2))*60+Number(clockText.slice(3));
+ const clockChanged=minute!==currentMinute;
+ currentMinute=minute;
+ $('now').textContent=clockText;
+ if(refresh||date!==today){
+   const follow=selected===today;
+   today=date;
+   select(follow?today:selected,refresh);
+ }else if(clockChanged){
+   overlay();
+ }
 }
 selected=saved.date==='today'||!Number.isFinite(saved.date)?undefined:saved.date;
 $('month').setAttribute('aria-pressed',monthly);$('year').setAttribute('aria-pressed',!monthly);
-update();setInterval(update,10000);document.addEventListener('visibilitychange',update);
+updateClock();setInterval(updateClock,10000);
+document.addEventListener('visibilitychange',()=>updateClock());
 new ResizeObserver(()=>{backdrop();overlay()}).observe(chart);
 $('info').onclick=()=>document.querySelector('dialog').showModal();
 $('picker').onchange=e=>{if(e.target.value)select(Date.parse(e.target.value))};
