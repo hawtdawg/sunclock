@@ -301,39 +301,6 @@ function outlinedLine(path,color,dashed=false){
  return `<path d="${path}" fill="none" stroke="#151b2a" stroke-width="3.3"${dash}/>
  <path d="${path}" fill="none" stroke="${color}" stroke-width="1.35"${dash}/>`;
 }
-let visibleCurve=[],visiblePositions={},curveFrame=0;
-function animateSunPath(curve,points,animate){
- cancelAnimationFrame(curveFrame);
- const before=visibleCurve;
- const previous=visiblePositions;
- const paths=dayPath.querySelectorAll('.sun-curve');
- const groups=[...dayPath.querySelectorAll('[data-sun]')];
- const target=Object.fromEntries(points.map(p=>[p.name,{x:p.cx,y:p.cy}]));
- if(!animate||before.length!==curve.length||matchMedia('(prefers-reduced-motion: reduce)').matches){
-   visibleCurve=curve;visiblePositions=target;
-   return;
- }
- const begin=performance.now();
- const mix=(a,b,t)=>a+(b-a)*t;
- function frame(now){
-   const progress=clamp((now-begin)/170,0,1);
-   const t=progress*(2-progress);
-   visibleCurve=curve.map((p,i)=>({x:mix(before[i].x,p.x,t),y:mix(before[i].y,p.y,t)}));
-   const path=curvePath(visibleCurve);
-   paths.forEach(node=>node.setAttribute('d',path));
-   visiblePositions={};
-   for(const [name,p] of Object.entries(target)){
-     const prior=previous[name]||p;
-     visiblePositions[name]={x:mix(prior.x,p.x,t),y:mix(prior.y,p.y,t)};
-   }
-   for(const node of groups){
-     const key=node.dataset.sun,p=target[key],current=visiblePositions[key];
-     node.setAttribute('transform',`translate(${current.x-p.x} ${current.y-p.y})`);
-   }
-   if(progress<1)curveFrame=requestAnimationFrame(frame);
- }
- frame(begin);
-}
 function curvePath(curve){
  return curve.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join('');
 }
@@ -378,14 +345,14 @@ function dayLabels(points,width,top,bottom,radius,compact,curve){
    boxes.push(box);
    const inset=(radius+.8)/Math.SQRT2;
    const path=`M${cx+side*inset} ${cy+vertical*inset}L${elbow} ${y}H${edge}`;
-   leaders.push(`<g data-sun="${name}">${outlinedLine(path,color)}</g>`);
-   labels.push(`<g class="event-label" data-sun="${name}"><rect x="${box.x}" y="${box.y}" width="${w}" height="${height}" rx="6" fill="#101a2bf5"/>
+   leaders.push(`<g>${outlinedLine(path,color)}</g>`);
+   labels.push(`<g class="event-label"><rect x="${box.x}" y="${box.y}" width="${w}" height="${height}" rx="6" fill="#101a2bf5"/>
    ${dayText(box.x+w/2,box.y+height*.4,name,color,compact?10:12)}
    ${dayText(box.x+w/2,box.y+height*.82,value,'#fff',compact?10:12)}</g>`);
  }
  return leaders.join('')+labels.join('');
 }
-function renderDay({clock,base,events,noon,polar,polarDay,night},animate=false){
+function renderDay({clock,base,events,noon,polar,polarDay,night}){
  const {width,height}=dayPath.getBoundingClientRect();
  if(width<100||height<100)return;
  const compact=width<570||height<300;
@@ -450,8 +417,8 @@ function renderDay({clock,base,events,noon,polar,polarDay,night},animate=false){
    point.cy=y(sunAltitude(point.instant));
    point.value=hm(point.minute)+(point.name==='Solar noon'?' · '+Math.round(sunAltitude(point.instant))+'°':'');
  }
- for(const {cx,cy,color,name} of points){
-   markup+=`<g data-sun="${name}"><circle cx="${cx}" cy="${cy}" r="${radius}" fill="${color}" stroke="#221f32" stroke-width="1.7"/>`;
+ for(const {cx,cy,color} of points){
+   markup+=`<g><circle cx="${cx}" cy="${cy}" r="${radius}" fill="${color}" stroke="#221f32" stroke-width="1.7"/>`;
    if(Math.abs(cy-horizon)<radius){
      markup+=`<ellipse cx="${cx}" cy="${cy}" rx="${radius-1}" ry="${radius-1}" clip-path="url(#below)" fill="#32263d" opacity=".54"/>`;
    }
@@ -464,12 +431,37 @@ function renderDay({clock,base,events,noon,polar,polarDay,night},animate=false){
  dayPath.setAttribute('viewBox',`0 0 ${width} ${height}`);
  dayPath.setAttribute('aria-label','Sun altitude across the day. '+points.map(p=>p.name+' '+p.value).join(', '));
  dayPath.innerHTML=markup+'<g id="time-guide"></g><g id="time-cursor"></g>';
- animateSunPath(curve,points,animate);
  positionTimeCursor();
 }
+const yearScrubber=$('year-scrubber');
+function syncYearScrubber(year){
+ const first=Date.UTC(year,0,1);
+ const last=(Date.UTC(year+1,0,1)-first)/DAY-1;
+ const value=(selected-first)/DAY;
+ if(yearScrubber.dataset.year!==String(year)){
+   yearScrubber.dataset.year=year;
+   yearScrubber.max=last;
+   $('scrubber-year').textContent=year;
+   $('scrubber-months').replaceChildren(...[0,2,4,6,8,10].map(month=>{
+     const date=Date.UTC(year,month,1);
+     const mark=document.createElement('span');
+     mark.textContent=fmt(date,{month:'short'});
+     mark.style.left=((date-first)/DAY/last*100)+'%';
+     return mark;
+   }));
+ }
+ yearScrubber.value=value;
+ yearScrubber.style.setProperty('--year-progress',(value/last*100)+'%');
+ $('scrubber-date').textContent=fmt(selected,{month:'short',day:'numeric'});
+ yearScrubber.setAttribute('aria-valuetext',$('dateText').textContent);
+}
+yearScrubber.addEventListener('input',()=>{
+ const first=Date.UTC(Number(yearScrubber.dataset.year),0,1);
+ select(first+yearScrubber.valueAsNumber*DAY);
+});
+
 function select(date,refresh=false){
  scrubPosition=null;
- const previousDate=selected;
  selected=clamp(date,min,max);
  const dt=new Date(selected),year=dt.getUTCFullYear(),month=dt.getUTCMonth();
  const monthView=view==='month';
@@ -504,8 +496,10 @@ function select(date,refresh=false){
      readout.append(length);
    }
  }
- if(view==='day')renderDay(solarDay,!refresh&&previousDate!==selected&&Number.isFinite(previousDate));
- else overlay();
+ if(view==='day'){
+   syncYearScrubber(year);
+   renderDay(solarDay);
+ }else overlay();
  save();
 }
 function updateClock(refresh=false){
@@ -574,6 +568,7 @@ function syncView(){
  for(const id of views)$(id).setAttribute('aria-pressed',id===view);
  $('range-plot').hidden=view==='day';
  $('day-plot').hidden=view!=='day';
+ $('day-scrubber').hidden=view!=='day';
  $('period').classList.toggle('day-heading',view==='day');
 }
 for(const id of views)$(id).onclick=()=>{

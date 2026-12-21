@@ -139,3 +139,32 @@ a{color:var(--accent)}
 
 #date-selector{touch-action:pan-y}
 #date-selector input{cursor:ew-resize}
+
+
+#day-scrubber{padding:0 6px 6px;font-size:11px;color:#aabace}
+.scrubber-heading{display:flex;justify-content:space-between;font-weight:650}
+#scrubber-date{color:var(--accent)}
+#year-scrubber{
+ appearance:none;position:static;opacity:1;display:block;width:100%;height:28px;
+ margin:0;padding:0;background:transparent;cursor:default;touch-action:pan-y;
+}
+#year-scrubber::-webkit-slider-runnable-track{
+ height:4px;border-radius:4px;background:linear-gradient(to right,#d97b3a var(--year-progress),#344258 var(--year-progress));
+}
+#year-scrubber::-webkit-slider-thumb{
+ appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;
+ border:2px solid #131d29;background:var(--accent);
+}
+#year-scrubber::-moz-range-track{
+ height:4px;border-radius:4px;background:linear-gradient(to right,#d97b3a var(--year-progress),#344258 var(--year-progress));
+}
+#year-scrubber::-moz-range-thumb{
+ box-sizing:border-box;width:16px;height:16px;border-radius:50%;border:2px solid #131d29;background:var(--accent);
+}
+#scrubber-months{position:relative;height:12px;margin:0 8px;font-size:10px}
+#scrubber-months span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#scrubber-months span:first-child{transform:translateX(-8px)}
+@media(max-height:500px) and (orientation:landscape){
+ #day-scrubber{grid-column:1/-1;padding-bottom:0}
+ #year-scrubber{height:22px}
+}
