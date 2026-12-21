@@ -244,11 +244,12 @@ function positionTimeCursor(){
  const cursor=$('time-cursor');
  const guide=$('time-guide');
  if(!cursor||!dayGeometry)return;
- dayPath.querySelectorAll('.day-tick').forEach(tick=>tick.removeAttribute('visibility'));
+ dayPath.querySelectorAll('.day-tick,.angle-tick').forEach(tick=>tick.removeAttribute('visibility'));
  if(scrubPosition===null){cursor.replaceChildren();guide.replaceChildren();return}
- const {start,end,x,y,bottom,radius,width}=dayGeometry;
+ const {start,end,x,y,left,bottom,radius,width}=dayGeometry;
  const instant=start+scrubPosition*(end-start);
- const cx=x(instant),cy=y(sunAltitude(instant));
+ const altitude=sunAltitude(instant);
+ const cx=x(instant),cy=y(altitude);
  const minute=localWallMinute(selected,instant);
  const time=minute===1440?'24:00':hm(minute);
  const size=time.length>5?62:46;
@@ -256,11 +257,19 @@ function positionTimeCursor(){
  dayPath.querySelectorAll('.day-tick').forEach(tick=>{
    if(Math.abs(Number(tick.getAttribute('x'))-center)<size/2+18)tick.setAttribute('visibility','hidden');
  });
- guide.innerHTML=`<path d="M${cx} ${cy}V${bottom}" stroke="#fff" stroke-dasharray="4 3" stroke-width="1.8" style="filter:drop-shadow(0 1px 1px #141727)"/>`;
+ const ringRadius=radius+2;
+ const angle=(Math.round(altitude*10)/10).toFixed(1).replace('-', '−')+'°';
+ const angleWidth=left-3;
+ dayPath.querySelectorAll('.angle-tick').forEach(tick=>{
+   if(Math.abs(Number(tick.getAttribute('y'))-3-cy)<17)tick.setAttribute('visibility','hidden');
+ });
+ guide.innerHTML=`<path d="M${cx} ${cy+ringRadius}V${bottom} M${left} ${cy}H${Math.max(left,cx-ringRadius)}" stroke="#fff" stroke-linecap="butt" stroke-dasharray="4 3" stroke-width="1.8" style="filter:drop-shadow(0 1px 1px #141727)"/>`;
  cursor.innerHTML=`<g stroke-dasharray="4 3" fill="none" stroke="#fff" stroke-width="1.8" style="filter:drop-shadow(0 1px 1px #141727)">
- <circle cx="${cx}" cy="${cy}" r="${radius+2}"/></g>
+ <circle cx="${cx}" cy="${cy}" r="${ringRadius}"/></g>
  <rect x="${center-size/2}" y="${bottom+3}" width="${size}" height="22" rx="6" fill="#ffca91"/>
- ${dayText(center,bottom+18,time,'#302116',12)}`;
+ ${dayText(center,bottom+18,time,'#302116',12).replace('<text ','<text class="cursor-time" ')}
+ <rect x="0" y="${cy-11}" width="${angleWidth}" height="22" rx="6" fill="#ffca91"/>
+ ${dayText(angleWidth/2,cy+4,angle,'#302116',11).replace('<text ','<text class="cursor-angle" ')}`;
 }
 function scrubDay(event){
  if(!event.isPrimary||!dayGeometry)return;
@@ -278,7 +287,14 @@ dayPath.onpointerleave=event=>{
    positionTimeCursor();
  }
 };
-dayPath.onpointercancel=()=>{scrubPosition=null;positionTimeCursor()};
+function clearTimeCursor(){
+ scrubPosition=null;
+ positionTimeCursor();
+}
+dayPath.onpointerup=event=>{
+ if(event.isPrimary&&event.pointerType==='touch')clearTimeCursor();
+};
+dayPath.onpointercancel=clearTimeCursor;
 
 function outlinedLine(path,color,dashed=false){
  const dash=dashed?' stroke-dasharray="4 4"':'';
@@ -373,7 +389,7 @@ function renderDay({clock,base,events,noon,polar,polarDay,night},animate=false){
  const {width,height}=dayPath.getBoundingClientRect();
  if(width<100||height<100)return;
  const compact=width<570||height<300;
- const left=compact?26:36,right=width-10,top=8,bottom=height-29;
+ const left=compact?42:46,right=width-10,top=8,bottom=height-29;
  const noonInstant=base+noon*60000;
  const points=[
    {name:'Dawn',instant:base+events[0]*60000,minute:clock[0],below:true,color:'#d5ceff'},
@@ -407,12 +423,11 @@ function renderDay({clock,base,events,noon,polar,polarDay,night},animate=false){
  let markup=`<defs><linearGradient id="daily-sky">${stops.map(([offset,color])=>`<stop offset="${offset}" stop-color="${color}"/>`).join('')}</linearGradient>
  <clipPath id="below"><rect width="${width}" y="${horizon}" height="${bottom-horizon+radius}"/></clipPath>
  <clipPath id="above"><rect x="0" y="0" width="${width}" height="${horizon}"/></clipPath></defs>
- <rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" rx="8" fill="url(#daily-sky)"/>
- <rect x="${left}" y="${horizon}" width="${right-left}" height="${bottom-horizon}" fill="#071328" opacity=".58"/>`;
+ <rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" rx="8" fill="url(#daily-sky)"/>`;
  for(let degrees=Math.ceil(low/30)*30;degrees<=high;degrees+=30){
    const lineY=y(degrees);
-   markup+=`<path d="M${left} ${lineY}H${right}" stroke="${degrees?'#25304940':'#152035'}" stroke-width="1"/>`+
-     dayText(left-4,lineY+3,degrees+'°','#aebed3',compact?9:11,'end');
+   if(degrees)markup+=`<path d="M${left} ${lineY}H${right}" stroke="#25304940" stroke-width="1"/>`;
+   markup+=dayText(left-4,lineY+3,degrees+'°','#aebed3',compact?9:11,'end').replace('<text ','<text class="angle-tick" ');
  }
  const step=width>=1050?1:width>=575?2:width>=340?3:4;
  let lastTick=-Infinity,lastLabel=-Infinity;
@@ -435,21 +450,20 @@ function renderDay({clock,base,events,noon,polar,polarDay,night},animate=false){
    point.cy=y(sunAltitude(point.instant));
    point.value=hm(point.minute)+(point.name==='Solar noon'?' · '+Math.round(sunAltitude(point.instant))+'°':'');
  }
- markup+='<g id="time-guide"></g>';
- markup+=dayLabels(points,width,chartTop+2,bottom,radius,compact,curve);
  for(const {cx,cy,color,name} of points){
    markup+=`<g data-sun="${name}"><circle cx="${cx}" cy="${cy}" r="${radius}" fill="${color}" stroke="#221f32" stroke-width="1.7"/>`;
    if(Math.abs(cy-horizon)<radius){
-     markup+=`<ellipse cx="${cx}" cy="${cy}" rx="${radius-1}" ry="${radius-1}" clip-path="url(#below)" fill="#32263d" opacity=".54"/>
-     <path d="M${cx-radius} ${horizon}H${cx+radius}" stroke="#152035" stroke-width="1.3"/>`;
+     markup+=`<ellipse cx="${cx}" cy="${cy}" rx="${radius-1}" ry="${radius-1}" clip-path="url(#below)" fill="#32263d" opacity=".54"/>`;
    }
    markup+='</g>';
  }
  const now=Date.now();
  if(selected===today&&now>=start&&now<=end)markup+=`<circle cx="${x(now)}" cy="${y(sunAltitude(now))}" r="${radius}" fill="#d97b3a" stroke="#000" stroke-width="2"><title>Current Sun position</title></circle>`;
+ markup+=`<path id="day-horizon" d="M${left} ${horizon}H${right}" stroke="#000" stroke-width="1.75"/>`;
+ markup+=dayLabels(points,width,chartTop+2,bottom,radius,compact,curve);
  dayPath.setAttribute('viewBox',`0 0 ${width} ${height}`);
  dayPath.setAttribute('aria-label','Sun altitude across the day. '+points.map(p=>p.name+' '+p.value).join(', '));
- dayPath.innerHTML=markup+'<g id="time-cursor"></g>';
+ dayPath.innerHTML=markup+'<g id="time-guide"></g><g id="time-cursor"></g>';
  animateSunPath(curve,points,animate);
  positionTimeCursor();
 }
