@@ -29,7 +29,7 @@
 <article><h2>Daylight</h2><strong id="lengthOfDay"></strong></article>
 </section>
 <section class="panel">
-<div class="bar"><h1 id="period"></h1><span class="threshold">Twilight</span><select id="twilight" aria-label="Twilight threshold" title="Twilight threshold"><option value="6">Civil</option><option value="12">Nautical</option><option value="18" selected>Astronomical</option></select><div class="tabs"><button id="year" aria-pressed="true">Year</button><button id="month" aria-pressed="false">Month</button></div></div>
+<div class="bar"><h1 id="period"></h1><span class="threshold">Twilight</span><div class="twilight-select"><select id="twilight" aria-label="Twilight threshold" title="Twilight threshold"><option value="6">Civil</option><option value="12">Nautical</option><option value="18" selected>Astronomical</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div><div class="tabs"><button id="year" aria-pressed="true">Year</button><button id="month" aria-pressed="false">Month</button></div></div>
 <div class="plot"><canvas id="sky" aria-hidden="true"></canvas><canvas id="cursor" role="slider" tabindex="0" aria-label="Select day"></canvas></div>
 <div class="transitions">
 <div><h2>Morning twilight</h2><span id="morning"></span></div>

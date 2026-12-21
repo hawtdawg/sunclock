@@ -12,7 +12,7 @@ let today,selected,monthly=false,start,days=[],w,h,left,right,topY,bottom;
 const X=i=>left+(right-left)*i/(days.length-1);
 let low=0,high=1440;
 const Y=m=>bottom-(bottom-topY)*(m-low)/(high-low);
-const accent=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+const todayColor='#d97b3a';
 let currentMinute;
 function context(id){
  const canvas=$(id),scale=devicePixelRatio;
@@ -36,8 +36,7 @@ function drawSeasonalMarkers(c,compact){
    const index=(date-start)/DAY;
    if(index<0||index>=days.length)continue;
    const x=X(index),halfWidth=c.measureText(label).width/2;
-   line(c,x,topY,x,bottom,'#111a2b50',2);
-   line(c,x,topY,x,bottom,'#eef2ff80');
+   line(c,x,topY,x,bottom,'#94939d');
    c.fillStyle='#aebacf';
    const labelX=clamp(x,halfWidth+2,labelRight-halfWidth);
    c.fillText(label,labelX,9);
@@ -111,18 +110,16 @@ function overlay(){
  const todayVisible=todayIndex>=0&&todayIndex<days.length;
  if(todayVisible){
    c.setLineDash([4,4]);
-   line(c,tx,topY,tx,bottom,'#3b241b',3.5);
-   line(c,tx,topY,tx,bottom,accent,1.5);
+   line(c,tx,topY,tx,bottom,todayColor,1.5);
    c.setLineDash([]);
-   disk(c,tx,bottom,5,accent);
  }
  if(today!==selected)line(c,x,topY,x,bottom,'#fff',1.5);
 
  function drawCurrentTime(){
    if(!todayVisible)return;
    const y=Y(currentMinute);
-   disk(c,tx,y,7,'#121a28');
-   disk(c,tx,y,5,accent);
+   disk(c,tx,y,7,'#000');
+   disk(c,tx,y,5,todayColor);
  }
 
  function tag(y,anchor,value,accent,day=false){

@@ -89,25 +89,26 @@ header .wrap{font-size:21px;position:relative;z-index:5}
 #results button{border:0;background:none;width:100%;justify-content:space-between;text-align:left;height:auto;min-height:44px;padding:9px;overflow-wrap:anywhere}
 #results small{color:#a6b8ce;text-align:right;font-weight:400}
 #results button:hover,#results button:focus,#results .current{background:#3f2a20;color:var(--accent)}
-#twilight{margin-left:auto;border:1px solid #364559;border-radius:9px;background:#192534;color:#d4cbff;font:500 14px -apple-system,sans-serif;height:38px;padding:0 9px;cursor:pointer}
+.twilight-select{position:relative;display:flex}
+.twilight-select svg{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;width:16px;color:#99afc5}
+#twilight{appearance:none;-webkit-appearance:none;border:1px solid #2d3d50;border-radius:11px;background:#131d29;color:#d4cbff;font:500 14px -apple-system,sans-serif;height:40px;padding:0 34px 0 12px;cursor:pointer}
 a{color:var(--accent)}
 @media(max-width:680px){
  header .wrap{font-size:18px}header img{width:24px}
  .location{position:static}.place{padding:0 6px;font-size:12px;gap:3px}
- #cities{top:100%}#twilight{font-size:12px;width:110px;padding:0 3px;height:34px}
+ #cities{top:100%}#twilight{font-size:12px;height:34px}
  .bar{gap:4px;padding:0}.bar h1{font-size:14px}
  .tabs button{width:52px;padding:0;font-size:11px}
 }
-@media(max-width:360px){.place svg:first-child{display:none}.tabs button{min-width:0;width:41px}#twilight{width:98px;font-size:11px}}
+@media(max-width:360px){.place svg:first-child{display:none}.tabs button{min-width:0;width:41px}#twilight{font-size:11px}}
 @media(max-height:500px) and (orientation:landscape){
  header{display:block}header .wrap{height:46px;font-size:17px}
  header img{width:22px}.bar{position:static;margin-left:auto}
  main.wrap{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;min-height:calc(100dvh - 47px)}
  nav{width:auto}.panel{display:contents}.plot,.transitions{grid-column:1/-1}
  .plot{min-height:192px}.transitions{padding:3px 0}
- .tabs button{width:52px}#twilight{width:108px;font-size:12px;padding:0 2px}
+ .tabs button{width:52px}#twilight{font-size:12px;height:34px}
 }
 .threshold{margin-left:auto;color:#aabace;font-size:13px}
-.threshold+#twilight{margin-left:0}
-@media(max-width:680px),(max-height:500px){.threshold{display:none}.threshold+#twilight{margin-left:auto}}
+@media(max-width:680px),(max-height:500px){.threshold{display:none}.twilight-select{margin-left:auto}}
 @media(min-width:681px) and (min-height:501px){.bar h1::before{content:'Daylight · '}}
