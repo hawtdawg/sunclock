@@ -8,7 +8,7 @@ const hm=value=>{
 };
 const duration=m=>Math.floor(m/60)+'h '+pad(m%60)+'m';
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
-let today,selected,monthly=false,start,days=[],w,h,left,right,topY,bottom;
+let today,selected,view="year",start,days=[],w,h,left,right,topY,bottom;
 const X=i=>left+(right-left)*i/(days.length-1);
 let low=0,high=1440;
 const Y=m=>bottom-(bottom-topY)*(m-low)/(high-low);
@@ -79,12 +79,12 @@ function backdrop(){
  const labels=[];
  for(let i=0;i<days.length;i++){
    const dt=new Date(start+i*DAY);
-   if(monthly?i%(compact?7:3)===0:dt.getUTCDate()===1){
+   if(view==='month'?i%(compact?7:3)===0:dt.getUTCDate()===1){
      let x=X(i);
-     if(!monthly)x=X(i-.5);
+     if(view==='year')x=X(i-.5);
      line(c,x,topY,x,bottom,'#ffffff25');
-     const mid=monthly?x:X(i+(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()-1)/2);
-     labels.push([mid,monthly?i+1:fmt(dt,{month:compact?'narrow':'short'})]);
+     const mid=view==='month'?x:X(i+(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()-1)/2);
+     labels.push([mid,view==='month'?i+1:fmt(dt,{month:compact?'narrow':'short'})]);
    }
  }
  for(let t=low/60;t<=high/60;t+=3)line(c,left,Y(t*60),right,Y(t*60),'#33406630');
@@ -155,7 +155,8 @@ function overlay(){
 const key='sunclock.settings';
 let saved={};
 try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
-monthly=saved.monthly===true;
+const views=['year','month','day'];
+view=views.includes(saved.view)?saved.view:(saved.monthly===true?'month':'year');
 twilight=[6,12,18].includes(saved.twilight)?saved.twilight:18;
 $('twilight').value=twilight;
 const regions=new Intl.DisplayNames(['en'],{type:'region'});
@@ -163,7 +164,7 @@ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase
 const cityKey=r=>r.slice(0,4).join('|');
 let city=cities.find(r=>cityKey(r)===saved.city)||cities.find(r=>r[0]==='Budapest');
 function save(){
- try{localStorage.setItem(key,JSON.stringify({city:cityKey(city),twilight,monthly,date:selected===today?'today':selected}))}catch{}
+ try{localStorage.setItem(key,JSON.stringify({city:cityKey(city),twilight,view,date:selected===today?'today':selected}))}catch{}
 }
 function applyCity(row){
  locate(row);city=row;
@@ -222,19 +223,252 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('.location'))cl
 $('twilight').onchange=e=>{twilight=Number(e.target.value);select(selected,true)};
 
 const chart=$('cursor'),min=Date.UTC(1900,0),max=Date.UTC(2099,11,31);
+function localWallMinute(date,instant){
+ const stamp=localTime.format(instant);
+ return (Date.parse(stamp.slice(0,10))-date)/60000+Number(stamp.slice(11,13))*60+Number(stamp.slice(14));
+}
+function instantAtWallMinute(date,minute){
+ let instant=date+minute*60000;
+ for(let i=0;i<3;i++)instant+=(minute-localWallMinute(date,instant))*60000;
+ return instant;
+}
+const dayPath=$('day-path');
+let dayGeometry;
+let scrubPosition=null;
+
+function dayText(x,y,value,color='#aebed3',size=10,anchor='middle'){
+ return `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${color}" font-size="${size}">${value}</text>`;
+}
+
+function positionTimeCursor(){
+ const cursor=$('time-cursor');
+ const guide=$('time-guide');
+ if(!cursor||!dayGeometry)return;
+ dayPath.querySelectorAll('.day-tick').forEach(tick=>tick.removeAttribute('visibility'));
+ if(scrubPosition===null){cursor.replaceChildren();guide.replaceChildren();return}
+ const {start,end,x,y,bottom,radius,width}=dayGeometry;
+ const instant=start+scrubPosition*(end-start);
+ const cx=x(instant),cy=y(sunAltitude(instant));
+ const minute=localWallMinute(selected,instant);
+ const time=minute===1440?'24:00':hm(minute);
+ const size=time.length>5?62:46;
+ const center=clamp(cx,size/2,width-size/2);
+ dayPath.querySelectorAll('.day-tick').forEach(tick=>{
+   if(Math.abs(Number(tick.getAttribute('x'))-center)<size/2+18)tick.setAttribute('visibility','hidden');
+ });
+ guide.innerHTML=`<path d="M${cx} ${cy}V${bottom}" stroke="#fff" stroke-dasharray="4 3" stroke-width="1.8" style="filter:drop-shadow(0 1px 1px #141727)"/>`;
+ cursor.innerHTML=`<g stroke-dasharray="4 3" fill="none" stroke="#fff" stroke-width="1.8" style="filter:drop-shadow(0 1px 1px #141727)">
+ <circle cx="${cx}" cy="${cy}" r="${radius+2}"/></g>
+ <rect x="${center-size/2}" y="${bottom+3}" width="${size}" height="22" rx="6" fill="#ffca91"/>
+ ${dayText(center,bottom+18,time,'#302116',12)}`;
+}
+function scrubDay(event){
+ if(!event.isPrimary||!dayGeometry)return;
+ const {left,right}=dayGeometry;
+ scrubPosition=clamp((event.clientX-dayPath.getBoundingClientRect().left-left)/(right-left),0,1);
+ positionTimeCursor();
+}
+dayPath.onpointerdown=event=>{
+ if(event.isPrimary){dayPath.setPointerCapture(event.pointerId);scrubDay(event)}
+};
+dayPath.onpointermove=scrubDay;
+dayPath.onpointerleave=event=>{
+ if(event.pointerType==='mouse'&&!dayPath.hasPointerCapture(event.pointerId)){
+   scrubPosition=null;
+   positionTimeCursor();
+ }
+};
+dayPath.onpointercancel=()=>{scrubPosition=null;positionTimeCursor()};
+
+function outlinedLine(path,color,dashed=false){
+ const dash=dashed?' stroke-dasharray="4 4"':'';
+ return `<path d="${path}" fill="none" stroke="#151b2a" stroke-width="3.3"${dash}/>
+ <path d="${path}" fill="none" stroke="${color}" stroke-width="1.35"${dash}/>`;
+}
+let visibleCurve=[],visiblePositions={},curveFrame=0;
+function animateSunPath(curve,points,animate){
+ cancelAnimationFrame(curveFrame);
+ const before=visibleCurve;
+ const previous=visiblePositions;
+ const paths=dayPath.querySelectorAll('.sun-curve');
+ const groups=[...dayPath.querySelectorAll('[data-sun]')];
+ const target=Object.fromEntries(points.map(p=>[p.name,{x:p.cx,y:p.cy}]));
+ if(!animate||before.length!==curve.length||matchMedia('(prefers-reduced-motion: reduce)').matches){
+   visibleCurve=curve;visiblePositions=target;
+   return;
+ }
+ const begin=performance.now();
+ const mix=(a,b,t)=>a+(b-a)*t;
+ function frame(now){
+   const progress=clamp((now-begin)/170,0,1);
+   const t=progress*(2-progress);
+   visibleCurve=curve.map((p,i)=>({x:mix(before[i].x,p.x,t),y:mix(before[i].y,p.y,t)}));
+   const path=curvePath(visibleCurve);
+   paths.forEach(node=>node.setAttribute('d',path));
+   visiblePositions={};
+   for(const [name,p] of Object.entries(target)){
+     const prior=previous[name]||p;
+     visiblePositions[name]={x:mix(prior.x,p.x,t),y:mix(prior.y,p.y,t)};
+   }
+   for(const node of groups){
+     const key=node.dataset.sun,p=target[key],current=visiblePositions[key];
+     node.setAttribute('transform',`translate(${current.x-p.x} ${current.y-p.y})`);
+   }
+   if(progress<1)curveFrame=requestAnimationFrame(frame);
+ }
+ frame(begin);
+}
+function curvePath(curve){
+ return curve.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2)).join('');
+}
+
+function dayLabels(points,width,top,bottom,radius,compact,curve){
+ const height=compact?29:36;
+ const boxes=[];
+ const disks=points.map(p=>({x:p.cx-radius,y:p.cy-radius,w:2*radius,h:2*radius}));
+ const overlaps=(a,b,gap)=>a.x<b.x+b.w+gap&&b.x<a.x+a.w+gap&&a.y<b.y+b.h+gap&&b.y<a.y+a.h+gap;
+ const inside=(p,b)=>p.x>b.x-2&&p.x<b.x+b.w+2&&p.y>b.y-2&&p.y<b.y+b.h+2;
+ const order=['Solar noon','Sunrise','Sunset','Dawn','Dusk'];
+ const ordered=[...points].sort((a,b)=>order.indexOf(a.name)-order.indexOf(b.name));
+ const leaders=[],labels=[];
+ for(const point of ordered){
+   const {cx,cy,name,below,color,value}=point;
+   const w=(name==='Solar noon'?78:60)+(compact?0:24);
+   const preferred=name==='Solar noon'?1:cx<width/2?-1:1;
+   const options=[];
+   for(const side of [preferred,-preferred]){
+     for(const vertical of [below?1:-1,below?-1:1]){
+       const maxLength=Math.min(side>0?width-cx-w-5:cx-w-5,vertical>0?bottom-height/2-cy:cy-top-height/2);
+       for(let length=radius+3;length<=maxLength;length+=5){
+         const y=cy+vertical*length;
+         const elbow=cx+side*length;
+         for(const run of [7,15,28,44,65,90,120]){
+           const edge=elbow+side*run;
+           const box={x:side===1?edge:edge-w,y:y-height/2,w,h:height};
+           if(box.x<1||box.x+w>width-1)break;
+           if(boxes.some(b=>overlaps(box,b,4)))continue;
+           if(disks.some(d=>overlaps(box,d,2)))continue;
+           const crosses=curve.some(p=>inside(p,box));
+           const score=length+run+(crosses?100:0)+(side===preferred?0:20)+(vertical===(below?1:-1)?0:12);
+           options.push({box,score,elbow,edge,y,side,vertical});
+           if(!crosses)break;
+         }
+       }
+     }
+   }
+   const best=options.sort((a,b)=>a.score-b.score)[0];
+   if(!best)continue;
+   const {box,elbow,edge,y,side,vertical}=best;
+   boxes.push(box);
+   const inset=(radius+.8)/Math.SQRT2;
+   const path=`M${cx+side*inset} ${cy+vertical*inset}L${elbow} ${y}H${edge}`;
+   leaders.push(`<g data-sun="${name}">${outlinedLine(path,color)}</g>`);
+   labels.push(`<g class="event-label" data-sun="${name}"><rect x="${box.x}" y="${box.y}" width="${w}" height="${height}" rx="6" fill="#101a2bf5"/>
+   ${dayText(box.x+w/2,box.y+height*.4,name,color,compact?10:12)}
+   ${dayText(box.x+w/2,box.y+height*.82,value,'#fff',compact?10:12)}</g>`);
+ }
+ return leaders.join('')+labels.join('');
+}
+function renderDay({clock,base,events,noon,polar,polarDay,night},animate=false){
+ const {width,height}=dayPath.getBoundingClientRect();
+ if(width<100||height<100)return;
+ const compact=width<570||height<300;
+ const left=compact?26:36,right=width-10,top=8,bottom=height-29;
+ const noonInstant=base+noon*60000;
+ const points=[
+   {name:'Dawn',instant:base+events[0]*60000,minute:clock[0],below:true,color:'#d5ceff'},
+   {name:'Sunrise',instant:base+events[1]*60000,minute:clock[1],color:'#ffcb84'},
+   {name:'Solar noon',instant:noonInstant,minute:localWallMinute(selected,noonInstant),color:'#ffe29b'},
+   {name:'Sunset',instant:base+events[2]*60000,minute:clock[2],color:'#ffa78a'},
+   {name:'Dusk',instant:base+events[3]*60000,minute:clock[3],below:true,color:'#d5ceff'}
+ ].filter(p=>Number.isFinite(p.instant));
+ const midnight=instantAtWallMinute(selected,0),nextMidnight=instantAtWallMinute(selected,1440);
+ const instants=points.map(p=>p.instant);
+ const halfSpan=Math.max(noonInstant-midnight,nextMidnight-noonInstant,...instants.map(t=>Math.abs(t-noonInstant)));
+ const start=noonInstant-halfSpan,end=noonInstant+halfSpan;
+ const samples=Array.from({length:193},(_,i)=>start+(end-start)*i/192);
+ const altitudes=samples.map(sunAltitude);
+ const low=Math.min(-15,Math.min(...altitudes)-4);
+ const high=Math.max(15,Math.max(...altitudes)+5);
+ const x=t=>left+(right-left)*(t-start)/(end-start);
+ const radius=compact?8:11;
+ const chartTop=top+(compact?10:14);
+ const y=alt=>chartTop+radius+(bottom-chartTop-2*radius)*(high-alt)/(high-low);
+ const horizon=y(0);
+ dayGeometry={start,end,x,y,left,right,bottom,radius,width};
+ const curve=samples.map((t,i)=>({x:x(t),y:y(altitudes[i])}));
+ const path=curvePath(curve);
+ const fractions=events.map((m,i)=>Number.isFinite(m)?(base+m*60000-start)/(end-start):i<2?0:1);
+ const [dawn,rise,set,dusk]=fractions;
+ const morning=clock[0]===null?'#514c80':'#19294b';
+ const evening=clock[3]===null?'#514c80':'#19294b';
+ let stops=[[0,clock[0]===null?morning:'#0a1427'],[dawn,morning],[(dawn+rise)/2,'#74669f'],[rise,'#ffb37b'],[(rise+set)/2,'#ffe19a'],[set,'#ff9870'],[(set+dusk)/2,'#845f91'],[dusk,evening],[1,clock[3]===null?evening:'#0a1427']];
+ if(polar)stops=polarDay?[[0,'#ffd092'],[.5,'#ffe19a'],[1,'#ffd092']]:night?[[0,'#101d35']]:[[0,'#0a1427'],[dawn,morning],[.5,'#a87590'],[dusk,evening],[1,'#0a1427']];
+ let markup=`<defs><linearGradient id="daily-sky">${stops.map(([offset,color])=>`<stop offset="${offset}" stop-color="${color}"/>`).join('')}</linearGradient>
+ <clipPath id="below"><rect width="${width}" y="${horizon}" height="${bottom-horizon+radius}"/></clipPath>
+ <clipPath id="above"><rect x="0" y="0" width="${width}" height="${horizon}"/></clipPath></defs>
+ <rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" rx="8" fill="url(#daily-sky)"/>
+ <rect x="${left}" y="${horizon}" width="${right-left}" height="${bottom-horizon}" fill="#071328" opacity=".58"/>`;
+ for(let degrees=Math.ceil(low/30)*30;degrees<=high;degrees+=30){
+   const lineY=y(degrees);
+   markup+=`<path d="M${left} ${lineY}H${right}" stroke="${degrees?'#25304940':'#152035'}" stroke-width="1"/>`+
+     dayText(left-4,lineY+3,degrees+'°','#aebed3',compact?9:11,'end');
+ }
+ const step=width>=1050?1:width>=575?2:width>=340?3:4;
+ let lastTick=-Infinity,lastLabel=-Infinity;
+ for(let hour=0;hour<=24;hour++){
+   const tickX=x(instantAtWallMinute(selected,hour*60));
+   if(tickX<=lastTick+1)continue;
+   lastTick=tickX;
+   markup+=`<path d="M${tickX} ${bottom-4}V${bottom}" stroke="#e0e5f8" stroke-width="1"/>`;
+   if(hour%step===0){
+     const labelX=clamp(tickX,15,width-16);
+     if(labelX-lastLabel<(compact?29:36))continue;
+     lastLabel=labelX;
+     markup+=dayText(labelX,height-10,pad(hour)+':00','#aebed3',compact?9:11).replace('<text ','<text class="day-tick" ');
+   }
+ }
+ markup+=`<path class="sun-curve" d="${path}" clip-path="url(#below)" fill="none" stroke="#e0d3ff" stroke-width="1.7" stroke-dasharray="4 4"/>
+ <path class="sun-curve" d="${path}" clip-path="url(#above)" fill="none" stroke="#603b2b" stroke-width="2.3" stroke-dasharray="none"/>`;
+ for(const point of points){
+   point.cx=x(point.instant);
+   point.cy=y(sunAltitude(point.instant));
+   point.value=hm(point.minute)+(point.name==='Solar noon'?' · '+Math.round(sunAltitude(point.instant))+'°':'');
+ }
+ markup+='<g id="time-guide"></g>';
+ markup+=dayLabels(points,width,chartTop+2,bottom,radius,compact,curve);
+ for(const {cx,cy,color,name} of points){
+   markup+=`<g data-sun="${name}"><circle cx="${cx}" cy="${cy}" r="${radius}" fill="${color}" stroke="#221f32" stroke-width="1.7"/>`;
+   if(Math.abs(cy-horizon)<radius){
+     markup+=`<ellipse cx="${cx}" cy="${cy}" rx="${radius-1}" ry="${radius-1}" clip-path="url(#below)" fill="#32263d" opacity=".54"/>
+     <path d="M${cx-radius} ${horizon}H${cx+radius}" stroke="#152035" stroke-width="1.3"/>`;
+   }
+   markup+='</g>';
+ }
+ const now=Date.now();
+ if(selected===today&&now>=start&&now<=end)markup+=`<circle cx="${x(now)}" cy="${y(sunAltitude(now))}" r="${radius}" fill="#d97b3a" stroke="#000" stroke-width="2"><title>Current Sun position</title></circle>`;
+ dayPath.setAttribute('viewBox',`0 0 ${width} ${height}`);
+ dayPath.setAttribute('aria-label','Sun altitude across the day. '+points.map(p=>p.name+' '+p.value).join(', '));
+ dayPath.innerHTML=markup+'<g id="time-cursor"></g>';
+ animateSunPath(curve,points,animate);
+ positionTimeCursor();
+}
 function select(date,refresh=false){
+ scrubPosition=null;
+ const previousDate=selected;
  selected=clamp(date,min,max);
- const dt=new Date(selected),year=dt.getUTCFullYear(),month=monthly?dt.getUTCMonth():0;
- const first=Date.UTC(year,month);
+ const dt=new Date(selected),year=dt.getUTCFullYear(),month=dt.getUTCMonth();
+ const monthView=view==='month';
+ const first=view==='day'?selected:Date.UTC(year,monthView?month:0);
  if(first!==start||refresh){
    start=first;
-   const count=(Date.UTC(year,month+(monthly?1:12))-start)/DAY;
+   const count=view==='day'?1:(Date.UTC(year+(monthView?0:1),monthView?month+1:0)-start)/DAY;
    days=Array.from({length:count},(_,i)=>solar(start+i*DAY));
-   $('period').textContent=monthly?fmt(selected,{month:'short',year:'numeric'}):String(year);
+   $('period').textContent=view==='day'?'Sun path':monthView?fmt(selected,{month:'short',year:'numeric'}):String(year);
    chart.setAttribute('aria-valuemin',1);chart.setAttribute('aria-valuemax',count);
-   backdrop();
+   if(view!=='day')backdrop();
  }
- const i=(selected-start)/DAY,{clock,durations}=days[i];
+ const i=(selected-start)/DAY,solarDay=days[i],{clock,durations}=solarDay;
  $('dateText').textContent=fmt(selected,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
  $('picker').value=dt.toISOString().slice(0,10);
  $('prev').disabled=selected===min;$('next').disabled=selected===max;
@@ -242,8 +476,23 @@ function select(date,refresh=false){
  chart.setAttribute('aria-valuetext',$('dateText').textContent);
  $('rise').textContent=clock[1]===null?'—':hm(clock[1]);$('set').textContent=clock[2]===null?'—':hm(clock[2]);
  $('lengthOfDay').innerHTML=duration(durations[1]).replace(/h|m/g,'<small>$&</small>');
- for(const k of [0,2])$(k?'evening':'morning').innerHTML=!Number.isFinite(durations[k])?(days[i].polar?(clock[k?3:0]===null?'No crossing':(k?'Dusk ':'Dawn ')+hm(clock[k?3:0])):(k?'No dusk':'No dawn')):hm(clock[k])+' → '+hm(clock[k+1])+'<b>'+duration(durations[k])+'</b>';
- overlay();save();
+ for(const [index,period] of [[0,'morning'],[2,'evening']]){
+   const minutes=durations[index];
+   const start=clock[index],end=clock[index+1];
+   const singleCrossing=index===0?start:end;
+   const event=index===0?'Dawn':'Dusk';
+   const hasRange=Number.isFinite(minutes);
+   const readout=$(period);
+   readout.textContent=hasRange?hm(start)+' → '+hm(end):singleCrossing===null?'No '+event.toLowerCase():event+' '+hm(singleCrossing);
+   if(hasRange){
+     const length=document.createElement('b');
+     length.textContent=duration(minutes);
+     readout.append(length);
+   }
+ }
+ if(view==='day')renderDay(solarDay,!refresh&&previousDate!==selected&&Number.isFinite(previousDate));
+ else overlay();
+ save();
 }
 function updateClock(refresh=false){
  const stamp=localTime.format(Date.now());
@@ -258,22 +507,65 @@ function updateClock(refresh=false){
    today=date;
    select(follow?today:selected,refresh);
  }else if(clockChanged){
-   overlay();
+   if(view==='day')renderDay(days[0]);
+   else overlay();
  }
 }
 selected=saved.date==='today'||!Number.isFinite(saved.date)?undefined:saved.date;
-$('month').setAttribute('aria-pressed',monthly);$('year').setAttribute('aria-pressed',!monthly);
+syncView();
 updateClock();setInterval(updateClock,10000);
 document.addEventListener('visibilitychange',()=>updateClock());
-new ResizeObserver(()=>{backdrop();overlay()}).observe(chart);
+new ResizeObserver(()=>{if(view!=='day'){backdrop();overlay()}}).observe(chart);
+new ResizeObserver(()=>{if(view==='day')renderDay(days[0])}).observe($('day-plot'));
 $('info').onclick=()=>document.querySelector('dialog').showModal();
+const dateSelector=$('date-selector');
+let dateGesture=null;
+let suppressDateClickUntil=0;
+dateSelector.addEventListener('pointerdown',event=>{
+ if(!event.isPrimary||event.button!==0)return;
+ suppressDateClickUntil=0;
+ dateGesture={pointer:event.pointerId,x:event.clientX,y:event.clientY,date:selected,active:false};
+});
+dateSelector.addEventListener('pointermove',event=>{
+ if(!dateGesture||event.pointerId!==dateGesture.pointer)return;
+ const dx=dateGesture.x-event.clientX;
+ if(!dateGesture.active){
+   if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(event.clientY-dateGesture.y))return;
+   dateGesture.active=true;
+   dateSelector.setPointerCapture(event.pointerId);
+ }
+ event.preventDefault();
+ const offset=Math.sign(dx)*Math.floor(Math.abs(dx)/14);
+ const date=clamp(dateGesture.date+offset*DAY,min,max);
+ if(date!==selected)select(date);
+});
+function endDateSwipe(event){
+ if(!dateGesture||event.pointerId!==dateGesture.pointer)return;
+ if(dateGesture.active)suppressDateClickUntil=performance.now()+400;
+ dateGesture=null;
+}
+dateSelector.addEventListener('pointerup',endDateSwipe);
+dateSelector.addEventListener('pointercancel',endDateSwipe);
+dateSelector.addEventListener('pointerleave',event=>{
+ if(dateGesture&&!dateGesture.active)endDateSwipe(event);
+});
+dateSelector.addEventListener('click',event=>{
+ if(performance.now()<suppressDateClickUntil){event.preventDefault();event.stopPropagation()}
+},true);
 $('picker').onchange=e=>{if(e.target.value)select(Date.parse(e.target.value))};
 $('prev').onclick=()=>select(selected-DAY);
 $('next').onclick=()=>select(selected+DAY);
 $('today').onclick=()=>select(today);
-for(const id of ['month','year'])$(id).onclick=()=>{
- monthly=id==='month';
- $('month').setAttribute('aria-pressed',monthly);$('year').setAttribute('aria-pressed',!monthly);
+function syncView(){
+ for(const id of views)$(id).setAttribute('aria-pressed',id===view);
+ $('range-plot').hidden=view==='day';
+ $('day-plot').hidden=view!=='day';
+ $('period').classList.toggle('day-heading',view==='day');
+}
+for(const id of views)$(id).onclick=()=>{
+ if(view===id)return;
+ view=id;
+ syncView();
  select(selected,true);
 };
 function drag(e){

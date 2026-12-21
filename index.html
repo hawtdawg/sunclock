@@ -19,7 +19,7 @@
 <button id="info" aria-label="About these times"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></div></header>
 <main class="wrap">
 <nav><button id="prev" aria-label="Previous day"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-<label><span id="dateText"></span><input id="picker" type="date" min="1900-01-01" max="2099-12-31" aria-label="Choose date"></label>
+<label id="date-selector"><span id="dateText"></span><input id="picker" type="date" min="1900-01-01" max="2099-12-31" aria-label="Choose date"></label>
 <button id="next" aria-label="Next day"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
 <button id="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Today</button>
 </nav>
@@ -29,8 +29,12 @@
 <article><h2>Daylight</h2><strong id="lengthOfDay"></strong></article>
 </section>
 <section class="panel">
-<div class="bar"><h1 id="period"></h1><span class="threshold">Twilight</span><div class="twilight-select"><select id="twilight" aria-label="Twilight threshold" title="Twilight threshold"><option value="6">Civil</option><option value="12">Nautical</option><option value="18" selected>Astronomical</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div><div class="tabs"><button id="year" aria-pressed="true">Year</button><button id="month" aria-pressed="false">Month</button></div></div>
-<div class="plot"><canvas id="sky" aria-hidden="true"></canvas><canvas id="cursor" role="slider" tabindex="0" aria-label="Select day"></canvas></div>
+<div class="bar"><h1 id="period"></h1><span class="threshold">Twilight</span><div class="twilight-select"><select id="twilight" aria-label="Twilight threshold" title="Twilight threshold"><option value="6">Civil</option><option value="12">Nautical</option><option value="18" selected>Astronomical</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div><div class="tabs"><button id="year" aria-pressed="true">Year</button><button id="month" aria-pressed="false">Month</button><button id="day" aria-pressed="false">Day</button></div></div>
+<div class="plot" id="range-plot"><canvas id="sky" aria-hidden="true"></canvas><canvas id="cursor" role="slider" tabindex="0" aria-label="Select day"></canvas></div>
+<section id="day-plot" class="plot" hidden aria-label="Daily sun path">
+<svg id="day-path" role="img"></svg>
+
+</section>
 <div class="transitions">
 <div><h2>Morning twilight</h2><span id="morning"></span></div>
 <div><h2>Evening twilight</h2><span id="evening"></span></div>
@@ -38,7 +42,7 @@
 </section>
 </main>
 <dialog><form method="dialog"><button aria-label="Close">×</button></form><h1>Sun times</h1>
-<p>Drag anywhere on the chart, use the arrow keys or tap the date. Switch to Month for finer control. The orange dashed line marks today, with a dot at the selected city’s current time.</p>
+<p>Drag anywhere on the chart, use the arrow keys or tap the date. Switch to Month for finer control or Day to follow the Sun above and below the horizon. Hover or drag the chart to read the time. Swipe the date at the top to browse days. Sun disks are enlarged for visibility. The orange dashed line marks today, with a dot at the selected city’s current time.</p>
 <p>Times use the selected city’s local time, including clock changes. Sunrise and sunset assume a clear, level horizon with standard refraction. Buildings, hills and weather can shift what you see.</p>
 <p>Choose how far below the horizon the Sun must be for dawn and dusk. Civil uses 6°, nautical 12° and astronomical 18°. The chart measures the full transition to sunrise or from sunset. A +1 or −1 marks the next or previous day. An absent crossing means the Sun never reaches that boundary.</p>
 <p>Calculated on this device for <span id="coords"></span>. Times show the minute of the event. Durations are rounded independently.</p><p>City data adapted from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p></dialog>

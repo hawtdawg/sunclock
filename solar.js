@@ -37,13 +37,24 @@ function seasonalDates(year){
     return {date:Date.parse(localDate),label};
   });
 }
+function solarCoordinates(instant){
+  const {L,M,e,tilt,lon}=solarPosition(instant);
+  const dec=Math.asin(sin(tilt)*sin(lon))/rad;
+  const y=Math.tan(tilt*rad/2)**2;
+  const eq=4/rad*(y*sin(2*L)-2*e*sin(M)+4*e*y*sin(M)*cos(2*L)-0.5*y*y*sin(4*L)-1.25*e*e*sin(2*M));
+  return {dec,eq};
+}
+function sunAltitude(instant){
+  const {dec,eq}=solarCoordinates(instant);
+  const utcMinutes=(instant%DAY+DAY)%DAY/60000;
+  const angle=(utcMinutes+eq+4*lng)/4-180;
+  const sine=sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(angle);
+  return Math.asin(Math.max(-1,Math.min(1,sine)))/rad;
+}
 function crossing(date, elevation, direction){
   let minutes = 720-4*lng + direction*360;
   for(let i=0;i<4;i++){
-    const {L,M,e,tilt,lon}=solarPosition(date+minutes*60000);
-    const dec = Math.asin(sin(tilt)*sin(lon))/rad;
-    const y = Math.tan(tilt*rad/2)**2;
-    const eq = 4/rad*(y*sin(2*L)-2*e*sin(M)+4*e*y*sin(M)*cos(2*L)-0.5*y*y*sin(4*L)-1.25*e*e*sin(2*M));
+    const {dec,eq}=solarCoordinates(date+minutes*60000);
     if(direction===0)return {noon:720-4*lng-eq,dec};
     const angle = Math.acos((sin(elevation)-sin(lat)*sin(dec))/(cos(lat)*cos(dec)))/rad;
     minutes = 720-4*lng-eq+direction*4*angle;
@@ -71,5 +82,5 @@ function solar(date){
               clock[2]??(polarDay?center+720:center),clock[3]??Math.max(1440,center+720)];
   // Avoid reversing the painted bands during a clock change.
   for(let i=1;i<4;i++)plot[i]=Math.max(plot[i],plot[i-1]);
-  return {clock,durations,plot,polar,polarDay,night:90-Math.abs(lat-dec)<-twilight};
+  return {clock,durations,plot,polar,polarDay,base,events,noon,night:90-Math.abs(lat-dec)<-twilight};
 }
