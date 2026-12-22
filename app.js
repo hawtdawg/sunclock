@@ -139,7 +139,7 @@ function overlay(){
    drawCurrentTime();
    return;
  }
- if(today!==selected)line(c,x,ys[1],x,ys[2],'#513523',2);
+ line(c,x,ys[1],x,ys[2],'#513523',2);
  const gap=small?21:compact?25:31;
  const a=Math.max(ys[0],ys[1]+gap),b=Math.min(ys[3],ys[2]-gap);
  if(clock[0]!==null)tag(Math.min(a,bottom-3),ys[0],'Dawn  '+hm(clock[0])+' · '+duration(durations[0]),'#d5ceff');
