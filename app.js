@@ -113,13 +113,13 @@ function overlay(){
    line(c,tx,topY,tx,bottom,todayColor,1.5);
    c.setLineDash([]);
  }
- if(today!==selected)line(c,x,topY,x,bottom,'#fff',1.5);
+ line(c,x,topY,x,bottom,'#fff',1.5);
 
  function drawCurrentTime(){
    if(!todayVisible)return;
    const y=Y(currentMinute);
-   disk(c,tx,y,7,'#000');
-   disk(c,tx,y,5,todayColor);
+   disk(c,tx,y,8.5,'#000');
+   disk(c,tx,y,6.5,todayColor);
  }
 
  function tag(y,anchor,value,accent,day=false){
@@ -149,7 +149,6 @@ function overlay(){
  if(ys[1]-ys[2]>45)for(const k of [1,2])for(const dx of [-4,4])line(c,x,ys[k]+(k===1?-6:6),x+dx,ys[k]+(k===1?-12:12),'#513523',2);
  tag(Math.min(ys[2],mid-gap),ys[2],'Sunset  '+hm(clock[2]),'#ffa78a');
  if(clock[3]!==null)tag(Math.max(b,topY+3),ys[3],'Dusk  '+hm(clock[3])+' · '+duration(durations[2]),'#d5ceff');
- if(clock[3]===null||ys[3]-topY>12){disk(c,x,topY,6,'#fff');disk(c,x,topY,3,'#334155')}
  drawCurrentTime();
 }
 const key='sunclock.settings';
@@ -311,7 +310,7 @@ function dayLabels(points,width,top,bottom,radius,compact,curve){
  const disks=points.map(p=>({x:p.cx-radius,y:p.cy-radius,w:2*radius,h:2*radius}));
  const overlaps=(a,b,gap)=>a.x<b.x+b.w+gap&&b.x<a.x+a.w+gap&&a.y<b.y+b.h+gap&&b.y<a.y+a.h+gap;
  const inside=(p,b)=>p.x>b.x-2&&p.x<b.x+b.w+2&&p.y>b.y-2&&p.y<b.y+b.h+2;
- const order=['Solar noon','Sunrise','Sunset','Dawn','Dusk'];
+ const order=['Solar noon','Sunrise','Sunset','Dawn','Dusk','Now'];
  const ordered=[...points].sort((a,b)=>order.indexOf(a.name)-order.indexOf(b.name));
  const leaders=[],labels=[];
  for(const point of ordered){
@@ -322,7 +321,7 @@ function dayLabels(points,width,top,bottom,radius,compact,curve){
    for(const side of [preferred,-preferred]){
      for(const vertical of [below?1:-1,below?-1:1]){
        const maxLength=Math.min(side>0?width-cx-w-5:cx-w-5,vertical>0?bottom-height/2-cy:cy-top-height/2);
-       for(let length=radius+3;length<=maxLength;length+=5){
+       for(let length=(name==='Now'?radius/Math.SQRT2+1:radius+3);length<=maxLength;length+=5){
          const y=cy+vertical*length;
          const elbow=cx+side*length;
          for(const run of [7,15,28,44,65,90,120]){
@@ -339,12 +338,29 @@ function dayLabels(points,width,top,bottom,radius,compact,curve){
        }
      }
    }
+   if(name==='Now'&&!options.length){
+     // Use an open spot and a short vertical jog when a single elbow cannot fit.
+     for(let row=top;row<bottom-height;row+=5){
+       for(let col=2;col<width-w;col+=5){
+         const box={x:col,y:row,w,h:height};
+         if(boxes.some(b=>overlaps(box,b,4))||disks.some(d=>overlaps(box,d,2)))continue;
+         const side=col+w/2>cx?1:-1;
+         const edge=side===1?col:col+w;
+         const y=row+height/2;
+         const vertical=y>=cy?1:-1;
+         const elbow=cx+side*(radius+2);
+         const score=Math.hypot(edge-cx,y-cy)+(curve.some(p=>inside(p,box))?100:0);
+         options.push({box,score,elbow,edge,y,side,vertical,jog:true});
+       }
+     }
+   }
    const best=options.sort((a,b)=>a.score-b.score)[0];
    if(!best)continue;
-   const {box,elbow,edge,y,side,vertical}=best;
+   const {box,elbow,edge,y,side,vertical,jog}=best;
    boxes.push(box);
    const inset=(radius+.8)/Math.SQRT2;
-   const path=`M${cx+side*inset} ${cy+vertical*inset}L${elbow} ${y}H${edge}`;
+   const start=`M${cx+side*inset} ${cy+vertical*inset}`;
+   const path=jog?`${start}L${elbow} ${cy+vertical*(radius+2)}V${y}H${edge}`:`${start}L${elbow} ${y}H${edge}`;
    leaders.push(`<g>${outlinedLine(path,color)}</g>`);
    labels.push(`<g class="event-label"><rect x="${box.x}" y="${box.y}" width="${w}" height="${height}" rx="6" fill="#101a2bf5"/>
    ${dayText(box.x+w/2,box.y+height*.4,name,color,compact?10:12)}
@@ -425,7 +441,11 @@ function renderDay({clock,base,events,noon,polar,polarDay,night}){
    markup+='</g>';
  }
  const now=Date.now();
- if(selected===today&&now>=start&&now<=end)markup+=`<circle cx="${x(now)}" cy="${y(sunAltitude(now))}" r="${radius}" fill="#d97b3a" stroke="#000" stroke-width="2"><title>Current Sun position</title></circle>`;
+ if(selected===today&&now>=start&&now<=end){
+   const currentSun={name:'Now',cx:x(now),cy:y(sunAltitude(now)),value:hm(currentMinute),color:'#ffad72'};
+   points.push(currentSun);
+   markup+=`<circle cx="${currentSun.cx}" cy="${currentSun.cy}" r="${radius}" fill="${todayColor}" stroke="#000" stroke-width="2"><title>Current Sun position</title></circle>`;
+ }
  markup+=`<path id="day-horizon" d="M${left} ${horizon}H${right}" stroke="#000" stroke-width="1.75"/>`;
  markup+=dayLabels(points,width,chartTop+2,bottom,radius,compact,curve);
  dayPath.setAttribute('viewBox',`0 0 ${width} ${height}`);
@@ -442,22 +462,46 @@ function syncYearScrubber(year){
    yearScrubber.dataset.year=year;
    yearScrubber.max=last;
    $('scrubber-year').textContent=year;
-   $('scrubber-months').replaceChildren(...[0,2,4,6,8,10].map(month=>{
-     const date=Date.UTC(year,month,1);
-     const mark=document.createElement('span');
-     mark.textContent=fmt(date,{month:'short'});
-     mark.style.left=((date-first)/DAY/last*100)+'%';
-     return mark;
-   }));
+   const boundaries=Array.from({length:13},(_,month)=>Math.min(last,(Date.UTC(year,month,1)-first)/DAY));
+   const markers=boundaries.map(day=>{
+     const tick=document.createElement('i');
+     tick.className='month-divider';
+     tick.style.left=(day/last*100)+'%';
+     return tick;
+   });
+   const labels=boundaries.slice(0,-1).map((day,month)=>{
+     const label=document.createElement('span');
+     label.textContent=fmt(first+day*DAY,{month:'short'});
+     label.style.left=((day+boundaries[month+1])/2/last*100)+'%';
+     return label;
+   });
+   $('scrubber-months').replaceChildren(...labels,...markers);
  }
  yearScrubber.value=value;
  yearScrubber.style.setProperty('--year-progress',(value/last*100)+'%');
  $('scrubber-date').textContent=fmt(selected,{month:'short',day:'numeric'});
  yearScrubber.setAttribute('aria-valuetext',$('dateText').textContent);
 }
-yearScrubber.addEventListener('input',()=>{
+function selectScrubberDay(){
  const first=Date.UTC(Number(yearScrubber.dataset.year),0,1);
- select(first+yearScrubber.valueAsNumber*DAY);
+ const date=first+yearScrubber.valueAsNumber*DAY;
+ if(date!==selected)select(date);
+}
+yearScrubber.addEventListener('input',selectScrubberDay);
+function seekScrubber(event){
+ const rect=yearScrubber.getBoundingClientRect();
+ const position=clamp((event.clientX-rect.left-8)/(rect.width-16),0,1);
+ yearScrubber.value=Math.round(position*Number(yearScrubber.max));
+ selectScrubberDay();
+}
+yearScrubber.addEventListener('pointerdown',event=>{
+ if(!event.isPrimary||event.button!==0)return;
+ event.preventDefault();
+ yearScrubber.setPointerCapture(event.pointerId);
+ seekScrubber(event);
+});
+yearScrubber.addEventListener('pointermove',event=>{
+ if(yearScrubber.hasPointerCapture(event.pointerId))seekScrubber(event);
 });
 
 function select(date,refresh=false){

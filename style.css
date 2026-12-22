@@ -141,7 +141,7 @@ a{color:var(--accent)}
 #date-selector input{cursor:ew-resize}
 
 
-#day-scrubber{padding:0 6px 6px;font-size:11px;color:#aabace}
+#day-scrubber{container-type:inline-size;padding:0 6px 6px;font-size:11px;color:#aabace}
 .scrubber-heading{display:flex;justify-content:space-between;font-weight:650}
 #scrubber-date{color:var(--accent)}
 #year-scrubber{
@@ -163,8 +163,10 @@ a{color:var(--accent)}
 }
 #scrubber-months{position:relative;height:12px;margin:0 8px;font-size:10px}
 #scrubber-months span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-#scrubber-months span:first-child{transform:translateX(-8px)}
+.month-divider{position:absolute;top:-18px;height:8px;width:1px;background:#aabace;opacity:.72;pointer-events:none;transform:translateX(-50%)}
+@container (max-width: 430px){#scrubber-months span:nth-child(even){display:none}}
 @media(max-height:500px) and (orientation:landscape){
  #day-scrubber{grid-column:1/-1;padding-bottom:0}
  #year-scrubber{height:22px}
+ .month-divider{top:-15px}
 }
